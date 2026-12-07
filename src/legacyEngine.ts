@@ -1,1152 +1,6 @@
-<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Proof of Process // IDE — Recruiter-First Git Inspector &amp; Verification DevTool</title>
-  <meta name="description" content="Recruiter-first 3-Pane IDE & Git Inspector DevTool. Paste any public GitHub profile or repository URL to verify live commits, multi-file diffs, 112-day contribution activity, and contact the builder." />
-
-  <!-- Google Fonts: Inter & JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
-  <!-- LZ-String Compression CDN for Compact Share Links -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
-
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace']
-          }
-        }
-      }
-    };
-  </script>
-
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg-root: #09090B;
-      --bg-panel: #111114;
-      --bg-card: #16161A;
-      --border-hairline: #27272A;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      background-color: var(--bg-root);
-      color: #F4F4F5;
-      font-family: 'Inter', system-ui, sans-serif;
-      -webkit-font-smoothing: antialiased;
-      margin: 0;
-    }
-
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
-    }
-
-    .ide-scroll::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    .ide-scroll::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    .ide-scroll::-webkit-scrollbar-thumb {
-      background: #27272A;
-      border-radius: 999px;
-    }
-    .ide-scroll::-webkit-scrollbar-thumb:hover {
-      background: rgba(56, 189, 248, 0.5);
-    }
-
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
-
-    .diff-del {
-      background: rgba(244, 63, 94, 0.11);
-      border-left: 2px solid rgba(244, 63, 94, 0.85);
-    }
-    .diff-add {
-      background: rgba(16, 185, 129, 0.11);
-      border-left: 2px solid rgba(16, 185, 129, 0.85);
-    }
-    .diff-ctx {
-      background: rgba(255, 255, 255, 0.01);
-      border-left: 2px solid transparent;
-    }
-
-    @keyframes archFlow {
-      to {
-        stroke-dashoffset: -24;
-      }
-    }
-    .arch-flow-line {
-      stroke-dasharray: 6 6;
-      animation: archFlow 1.2s linear infinite;
-    }
-  </style>
-</head>
-<body class="min-h-screen lg:h-dvh lg:overflow-hidden flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
-
-  <!-- ===================================================================== -->
-  <!-- TOP HEADER BAR (48px)                                                 -->
-  <!-- ===================================================================== -->
-  <header class="h-12 shrink-0 bg-[#09090B] border-b border-[#27272A] px-3.5 flex items-center justify-between gap-2 z-30">
-    <!-- Left: Window Dots + Brand + Active Repo Pill -->
-    <div class="flex items-center gap-2 min-w-0">
-      <div class="hidden sm:flex items-center gap-1.5 shrink-0" aria-hidden="true">
-        <span class="w-2.5 h-2.5 rounded-full bg-[#F43F5E]/80"></span>
-        <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80"></span>
-        <span class="w-2.5 h-2.5 rounded-full bg-[#10B981]/80"></span>
-      </div>
-
-      <div class="h-4 w-px bg-[#27272A] hidden sm:block"></div>
-
-      <button
-        id="btn-brand-reset"
-        type="button"
-        class="font-mono text-xs font-semibold text-zinc-100 hover:text-[#38BDF8] tracking-tight truncate cursor-pointer transition-colors"
-      >
-        Proof of Process // IDE
-      </button>
-
-      <a
-        id="header-repo-pill"
-        href="https://github.com"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="hidden md:inline-flex items-center gap-2 px-2.5 py-0.5 rounded-md bg-[#111114] hover:bg-[#16161A] border border-[#27272A] font-mono text-[11px] text-zinc-300 max-w-[330px] truncate transition-colors"
-      >
-        <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0"></span>
-        <span id="header-repo-slug" class="truncate text-zinc-200 font-medium">Awaiting GitHub target</span>
-        <span id="header-repo-stats" class="text-zinc-400 tabular-nums shrink-0"></span>
-      </a>
-    </div>
-
-    <!-- Center: Command Palette Trigger (Ctrl+K) -->
-    <button
-      id="btn-open-cmd"
-      type="button"
-      class="hidden xl:flex items-center justify-between gap-2 w-64 h-7 px-2.5 rounded-md bg-[#111114] hover:bg-[#16161A] border border-[#27272A] text-xs font-mono text-zinc-400 transition-colors cursor-pointer shrink-0"
-    >
-      <span class="flex items-center gap-1.5 truncate">
-        <svg class="w-3.5 h-3.5 text-[#38BDF8] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <span class="truncate">Search repos, commits, SHAs...</span>
-      </span>
-      <kbd class="px-1.5 rounded bg-[#16161A] border border-[#27272A] text-[10px] text-zinc-300 shrink-0">Ctrl+K</kbd>
-    </button>
-
-    <!-- Right: Mode-Specific Actions -->
-    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-      <!-- INSPECTOR CONTROLS -->
-      <div id="builder-toolbar" class="flex items-center gap-1.5 shrink-0">
-        <button
-          id="btn-switch-repo"
-          type="button"
-          class="h-7 px-2.5 rounded-md bg-[#38BDF8]/15 hover:bg-[#38BDF8]/25 border border-[#38BDF8]/40 text-[#38BDF8] font-mono text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0"
-        >
-          <span>Change Profile / Repo</span>
-        </button>
-
-        <button
-          id="btn-open-publish"
-          type="button"
-          class="h-7 px-2.5 rounded-md bg-[#111114] hover:bg-[#16161A] border border-[#10B981]/40 text-[#10B981] font-mono text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0"
-        >
-          <span>Share Link</span>
-        </button>
-      </div>
-
-      <!-- VISITOR MODE VIRAL CTA -->
-      <button
-        id="btn-visitor-create-own"
-        type="button"
-        class="hidden h-7 px-2.5 rounded-md bg-[#111114] hover:bg-[#16161A] border border-[#38BDF8]/40 text-[#38BDF8] font-mono text-[11px] font-semibold items-center gap-1.5 cursor-pointer transition-colors shrink-0"
-      >
-        <span>⚡ Inspect Your GitHub →</span>
-      </button>
-
-      <!-- RECRUITER PRIMARY CTA: HIRE / COLLAB -->
-      <button
-        id="btn-open-hire"
-        type="button"
-        class="h-7 px-3 rounded-md bg-[#10B981] hover:bg-emerald-400 text-zinc-950 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
-      >
-        <span>Hire / Collab</span>
-        <span id="header-email-dot" class="hidden w-1.5 h-1.5 rounded-full bg-zinc-950" title="Public email discovered"></span>
-      </button>
-
-      <button
-        id="btn-open-shortcuts"
-        type="button"
-        class="h-7 w-7 rounded-md bg-[#111114] hover:bg-[#16161A] border border-[#27272A] font-mono text-xs font-semibold text-zinc-400 hover:text-zinc-200 inline-flex items-center justify-center cursor-pointer shrink-0"
-        title="Keyboard Shortcuts (?)"
-      >
-        ?
-      </button>
-    </div>
-  </header>
-
-  <!-- ===================================================================== -->
-  <!-- MOBILE / TABLET SEGMENTED VIEW SWITCHER (< 1024px)                    -->
-  <!-- ===================================================================== -->
-  <div class="lg:hidden sticky top-0 z-20 bg-[#111114] border-b border-[#27272A] px-3 py-1.5 flex items-center gap-1.5">
-    <button type="button" data-mobile-pane="pane-dna" class="mobile-pane-btn flex-1 h-7 rounded text-[11px] font-mono font-semibold bg-[#38BDF8]/15 border border-[#38BDF8]/40 text-[#38BDF8] cursor-pointer">
-      1. Profile &amp; Pulse
-    </button>
-    <button type="button" data-mobile-pane="pane-commits" class="mobile-pane-btn flex-1 h-7 rounded text-[11px] font-mono font-semibold bg-[#16161A] border border-[#27272A] text-zinc-400 cursor-pointer">
-      2. Commits
-    </button>
-    <button type="button" data-mobile-pane="pane-inspector" class="mobile-pane-btn flex-1 h-7 rounded text-[11px] font-mono font-semibold bg-[#16161A] border border-[#27272A] text-zinc-400 cursor-pointer">
-      3. Inspector
-    </button>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MAIN 3-PANE IDE WORKSPACE (100dvh Desktop)                            -->
-  <!-- ===================================================================== -->
-  <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-
-    <!-- =================================================================== -->
-    <!-- PANE 1: LEFT RAIL — CANDIDATE DOSSIER, REPOS & 112-DAY PULSE        -->
-    <!-- =================================================================== -->
-    <aside
-      id="pane-dna"
-      class="workspace-pane w-full lg:w-[292px] shrink-0 bg-[#111114] border-b lg:border-b-0 lg:border-r border-[#27272A] flex flex-col min-h-0 lg:h-full"
-    >
-      <div class="flex-1 min-h-0 overflow-y-auto ide-scroll divide-y divide-[#27272A]">
-
-        <!-- Candidate / Builder Profile Card -->
-        <div class="p-3.5 space-y-2.5">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <img
-              id="repo-owner-avatar"
-              src="https://placehold.co/64x64/16161A/38BDF8?text=GH"
-              onerror="this.src='https://placehold.co/64x64/16161A/38BDF8?text=GH'"
-              alt="Developer avatar"
-              class="w-10 h-10 rounded-lg bg-[#16161A] border border-[#27272A] object-cover shrink-0"
-            />
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5">
-                <h2 id="repo-display-name" class="text-xs font-bold text-zinc-100 truncate">Awaiting GitHub Input</h2>
-                <span class="px-1.5 py-0.5 rounded bg-[#10B981]/12 border border-[#10B981]/30 font-mono text-[9px] font-semibold text-[#10B981] shrink-0">VERIFIED</span>
-              </div>
-              <a
-                id="repo-owner-link"
-                href="https://github.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="block font-mono text-[11px] text-[#38BDF8] hover:underline truncate"
-              >
-                @github
-              </a>
-            </div>
-          </div>
-
-          <p id="repo-bio-text" class="text-[11.5px] text-zinc-400 leading-relaxed line-clamp-3">
-            Paste any GitHub profile URL or repository link to inspect activity, live diffs, and contact details.
-          </p>
-
-          <!-- Location / Company / Social Links -->
-          <div id="pane1-meta-tags" class="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono text-zinc-400"></div>
-
-          <div class="flex items-center justify-between gap-2 pt-0.5 font-mono text-[10.5px] text-zinc-300 tabular-nums">
-            <span id="pane1-stars" title="Repository Stars">★ 0</span>
-            <span id="pane1-forks" title="Repository Forks">⑂ 0</span>
-            <span id="pane1-followers" class="text-zinc-400">0 repos</span>
-          </div>
-
-          <!-- Discovered Contact Status Pill -->
-          <button
-            id="pane1-email-pill"
-            type="button"
-            class="w-full px-2.5 py-1.5 rounded-lg bg-[#16161A] hover:bg-white/[0.04] border border-[#27272A] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
-          >
-            <span id="pane1-email-text" class="font-mono text-[10.5px] text-zinc-400 truncate">
-              Scanning GitHub contact metadata...
-            </span>
-            <span class="font-mono text-[10px] font-semibold text-[#10B981] shrink-0">Contact →</span>
-          </button>
-        </div>
-
-        <!-- Multi-Project Repository Switcher -->
-        <div class="p-3.5 space-y-2">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
-              REPOSITORIES (<span id="pane1-repo-count" class="tabular-nums">0</span>)
-            </span>
-            <button
-              id="btn-load-all-owner-repos"
-              type="button"
-              class="hidden px-2 py-0.5 rounded bg-[#38BDF8]/12 hover:bg-[#38BDF8]/20 border border-[#38BDF8]/35 font-mono text-[10px] font-semibold text-[#38BDF8] cursor-pointer transition-colors"
-            >
-              Load All @owner ↗
-            </button>
-          </div>
-
-          <input
-            id="pane1-repo-search"
-            type="text"
-            placeholder="Filter repositories..."
-            class="hidden w-full h-7 px-2.5 rounded-md bg-[#16161A] border border-[#27272A] focus:border-[#38BDF8] focus:outline-none font-mono text-[11px] text-zinc-100 placeholder:text-zinc-500"
-          />
-
-          <div id="pane1-repo-list" class="space-y-1 max-h-48 overflow-y-auto ide-scroll pr-0.5">
-            <div class="text-[11px] font-mono text-zinc-500">Enter a GitHub profile or repo to list projects.</div>
-          </div>
-        </div>
-
-        <!-- Exact 16-Week (112-Day) Profile-Wide Commit Pulse + Clickable Day Breakdown -->
-        <div class="p-3.5 space-y-2">
-          <div class="flex items-center justify-between gap-1">
-            <span class="text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
-              16-WEEK COMMIT PULSE
-            </span>
-            <span id="heatmap-active-weeks" class="text-[10px] font-mono font-semibold text-[#10B981] tabular-nums">
-              0w active &bull; 0 commits
-            </span>
-          </div>
-
-          <div class="rounded-lg bg-[#16161A] border border-[#27272A] p-2.5 space-y-2">
-            <!-- 16 columns x 7 rows = 112 days -->
-            <div id="commit-heatmap-grid" class="grid grid-flow-col grid-rows-7 gap-[3px] justify-between"></div>
-
-            <div class="flex items-center justify-between text-[10px] font-mono text-zinc-400 pt-1.5 border-t border-[#27272A]">
-              <span id="heatmap-hover-label" class="truncate text-zinc-300">Click any cell for commits</span>
-              <div class="flex items-center gap-1 shrink-0" title="0, 1, 2-3, 4+ commits">
-                <span class="w-2 h-2 rounded-[2px] bg-white/[0.06]"></span>
-                <span class="w-2 h-2 rounded-[2px] bg-emerald-500/40"></span>
-                <span class="w-2 h-2 rounded-[2px] bg-emerald-500/75"></span>
-                <span class="w-2 h-2 rounded-[2px] bg-[#10B981]"></span>
-              </div>
-            </div>
-
-            <!-- Clickable Day Commit Breakdown Drawer -->
-            <div id="heatmap-day-drawer" class="hidden pt-2 border-t border-[#27272A] space-y-1.5">
-              <div class="flex items-center justify-between gap-1">
-                <span id="heatmap-day-title" class="font-mono text-[10.5px] font-bold text-[#38BDF8] tabular-nums">
-                  2026-01-01 (0 commits)
-                </span>
-                <button
-                  id="btn-close-day-drawer"
-                  type="button"
-                  class="font-mono text-[10px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-              <div id="heatmap-day-list" class="space-y-1 max-h-36 overflow-y-auto ide-scroll pr-0.5"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 4-Axis SVG Repo DNA Radar -->
-        <div class="p-3.5 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
-              REPO DNA RADAR
-            </span>
-            <span id="dna-overall-score" class="text-[10px] font-mono font-semibold text-[#10B981] tabular-nums">
-              --%
-            </span>
-          </div>
-
-          <div class="rounded-lg bg-[#16161A] border border-[#27272A] p-2.5 flex flex-col items-center">
-            <svg class="w-full max-w-[224px] h-auto" viewBox="0 0 240 186" xmlns="http://www.w3.org/2000/svg">
-              <polygon points="120,24 194,93 120,162 46,93" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
-              <polygon points="120,47 169,93 120,139 71,93" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1" />
-              <polygon points="120,70 145,93 120,116 95,93" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
-              <line x1="120" y1="24" x2="120" y2="162" stroke="rgba(255,255,255,0.07)" stroke-width="1" />
-              <line x1="46" y1="93" x2="194" y2="93" stroke="rgba(255,255,255,0.07)" stroke-width="1" />
-
-              <polygon
-                id="dna-polygon"
-                points="120,58 157,93 120,128 83,93"
-                fill="rgba(56, 189, 248, 0.16)"
-                stroke="#38BDF8"
-                stroke-width="1.6"
-              />
-              <circle id="dna-pt-top" cx="120" cy="58" r="3" fill="#10B981" />
-              <circle id="dna-pt-right" cx="157" cy="93" r="3" fill="#38BDF8" />
-              <circle id="dna-pt-bottom" cx="120" cy="128" r="3" fill="#E4E4E7" />
-              <circle id="dna-pt-left" cx="83" cy="93" r="3" fill="#38BDF8" />
-
-              <text id="dna-lbl-top" x="120" y="14" text-anchor="middle" fill="#E4E4E7" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="600">ARCH --%</text>
-              <text id="dna-lbl-right" x="198" y="96" text-anchor="start" fill="#38BDF8" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="600">VEL --%</text>
-              <text id="dna-lbl-bottom" x="120" y="178" text-anchor="middle" fill="#10B981" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="600">POL --%</text>
-              <text id="dna-lbl-left" x="42" y="96" text-anchor="end" fill="#A1A1AA" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="600">HARD --%</text>
-            </svg>
-          </div>
-        </div>
-
-        <!-- Language Breakdown Bars -->
-        <div class="p-3.5 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
-              LANGUAGE BREAKDOWN
-            </span>
-            <span id="lang-count-badge" class="text-[10px] font-mono text-zinc-500 tabular-nums">0 LANGS</span>
-          </div>
-          <div id="language-bars-container" class="space-y-2">
-            <div class="text-[11px] font-mono text-zinc-500">Connect a repository to inspect languages.</div>
-          </div>
-        </div>
-      </div>
-    </aside>
-
-    <!-- =================================================================== -->
-    <!-- PANE 2: CENTER COMMIT GRAPH (390px Desktop)                         -->
-    <!-- =================================================================== -->
-    <section
-      id="pane-commits"
-      class="workspace-pane hidden lg:flex w-full lg:w-[390px] shrink-0 bg-[#09090B] border-b lg:border-b-0 lg:border-r border-[#27272A] flex-col min-h-0 lg:h-full"
-    >
-      <!-- Active Repo Telemetry + Search + Category Filters -->
-      <div class="p-3 border-b border-[#27272A] bg-[#111114] space-y-2.5 shrink-0">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 font-mono text-[11px] min-w-0">
-            <span id="pane2-branch-badge" class="text-[#38BDF8] font-semibold shrink-0">⎇ main</span>
-            <span class="text-zinc-600">&bull;</span>
-            <span id="pane2-commit-count" class="text-zinc-300 tabular-nums truncate">0 commits fetched</span>
-          </div>
-
-          <div class="flex items-center gap-1.5 shrink-0">
-            <a
-              id="pane2-live-badge"
-              href="#"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="hidden h-6 px-2 rounded bg-[#10B981]/12 hover:bg-[#10B981]/20 border border-[#10B981]/35 font-mono text-[10px] font-semibold text-[#10B981] items-center gap-1"
-            >
-              <span>Live App ↗</span>
-            </a>
-            <button
-              id="btn-refresh-commits"
-              type="button"
-              class="h-6 px-2 rounded bg-[#16161A] hover:bg-white/[0.08] border border-[#27272A] font-mono text-[10.5px] font-semibold text-[#38BDF8] inline-flex items-center gap-1 cursor-pointer"
-            >
-              <span>↻</span>
-              <span>Sync</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="relative">
-          <input
-            id="commit-search-input"
-            type="text"
-            placeholder="Filter commits by message, SHA, or author..."
-            class="w-full h-7 pl-2.5 pr-7 rounded-md bg-[#16161A] border border-[#27272A] focus:border-[#38BDF8] focus:outline-none font-mono text-[11px] text-zinc-100 placeholder:text-zinc-500"
-          />
-          <span class="absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[10px] text-zinc-500">J/K</span>
-        </div>
-
-        <div id="commit-filter-pills" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
-      </div>
-
-      <!-- Connected Vertical Commit Timeline -->
-      <div id="commit-timeline-list" class="flex-1 min-h-0 overflow-y-auto ide-scroll p-3 space-y-2">
-        <div class="p-4 rounded-xl bg-[#111114] border border-[#27272A] text-xs font-mono text-zinc-400 text-center">
-          Analyze a GitHub profile or repository to populate live commits.
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- PANE 3: RIGHT INSPECTOR — 4 TABS (flex-1)                           -->
-    <!-- =================================================================== -->
-    <main
-      id="pane-inspector"
-      class="workspace-pane hidden lg:flex flex-1 min-w-0 bg-[#09090B] flex-col min-h-0 lg:h-full"
-    >
-      <!-- Active Commit Header + 4 Inspector Tabs -->
-      <div class="px-4 pt-3 pb-2.5 border-b border-[#27272A] bg-[#111114] space-y-2.5 shrink-0">
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div class="min-w-0 flex-1 space-y-1">
-            <div class="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-              <span id="insp-sha-badge" class="px-2 py-0.5 rounded bg-[#38BDF8]/12 border border-[#38BDF8]/35 text-[#38BDF8] font-bold tabular-nums">
-                #-------
-              </span>
-              <span id="insp-cat-badge" class="px-2 py-0.5 rounded bg-[#10B981]/12 border border-[#10B981]/30 text-[#10B981] font-semibold">
-                ✓ Verified
-              </span>
-              <span id="insp-author-meta" class="text-zinc-400 tabular-nums">Awaiting commit selection</span>
-            </div>
-            <h1 id="insp-commit-title" class="text-sm sm:text-base font-bold text-zinc-100 leading-snug">
-              Select a repository to inspect commit diffs &amp; architecture
-            </h1>
-          </div>
-
-          <a
-            id="insp-github-commit-link"
-            href="https://github.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="h-7 px-2.5 rounded-md bg-[#16161A] hover:bg-white/[0.08] border border-[#27272A] font-mono text-[11px] text-zinc-200 inline-flex items-center gap-1 shrink-0"
-          >
-            <span>View on GitHub ↗</span>
-          </a>
-        </div>
-
-        <!-- 4 Inspector Tabs -->
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
-          <button
-            type="button"
-            data-insp-tab="tab-diff-adr"
-            class="insp-tab-btn h-8 px-3 rounded-md bg-[#38BDF8]/15 border border-[#38BDF8]/40 text-[#38BDF8] font-mono text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <span class="px-1 rounded bg-white/[0.08] text-[10px]">1</span>
-            <span>Code Diff &amp; ADR</span>
-          </button>
-
-          <button
-            type="button"
-            data-insp-tab="tab-arch-map"
-            class="insp-tab-btn h-8 px-3 rounded-md bg-[#16161A] hover:bg-white/[0.06] border border-[#27272A] text-zinc-400 font-mono text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <span class="px-1 rounded bg-white/[0.06] text-[10px]">2</span>
-            <span>Architecture Map</span>
-          </button>
-
-          <button
-            type="button"
-            data-insp-tab="tab-live-sandbox"
-            class="insp-tab-btn h-8 px-3 rounded-md bg-[#16161A] hover:bg-white/[0.06] border border-[#27272A] text-zinc-400 font-mono text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <span class="px-1 rounded bg-white/[0.06] text-[10px]">3</span>
-            <span>Live App Sandbox</span>
-          </button>
-
-          <button
-            type="button"
-            data-insp-tab="tab-ask-ai"
-            class="insp-tab-btn h-8 px-3 rounded-md bg-[#16161A] hover:bg-white/[0.06] border border-[#27272A] text-zinc-400 font-mono text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <span class="px-1 rounded bg-white/[0.06] text-[10px]">4</span>
-            <span>Ask Builder AI</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Scrollable Inspector Viewport -->
-      <div class="flex-1 min-h-0 overflow-y-auto ide-scroll p-4 space-y-4">
-
-        <!-- =============================================================== -->
-        <!-- TAB [1]: CODE DIFF & ADR                                        -->
-        <!-- =============================================================== -->
-        <div id="tab-diff-adr" class="insp-tab-panel space-y-4">
-          <!-- Structured 3-Part Read-Only ADR Card -->
-          <div class="rounded-xl bg-[#111114] border border-[#27272A] p-3.5 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded bg-[#16161A] border border-[#27272A] font-mono text-[10px] font-bold text-[#38BDF8]">
-                  ADR RECORD
-                </span>
-                <span class="text-xs font-semibold text-zinc-100">Architecture Decision &amp; Engineering Proof</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <span id="adr-impact-badge" class="px-2.5 py-0.5 rounded-full bg-[#10B981]/12 border border-[#10B981]/30 font-mono text-[11px] font-semibold text-[#10B981] tabular-nums">
-                  VERIFIED COMMIT
-                </span>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 xl:grid-cols-3 gap-2.5">
-              <div class="p-3 rounded-lg bg-[#16161A] border border-[#27272A] space-y-1">
-                <div class="text-[10px] font-mono font-semibold uppercase text-[#F43F5E]">(A) CONTEXT / PROBLEM</div>
-                <p id="adr-problem-text" class="text-xs text-zinc-300 leading-relaxed">Select a commit to inspect its problem context.</p>
-              </div>
-
-              <div class="p-3 rounded-lg bg-[#16161A] border border-[#27272A] space-y-1">
-                <div class="text-[10px] font-mono font-semibold uppercase text-[#38BDF8]">(B) DECISION</div>
-                <p id="adr-decision-text" class="text-xs text-zinc-300 leading-relaxed">Decision notes extracted from commit history or enriched via Edit ADR.</p>
-              </div>
-
-              <div class="p-3 rounded-lg bg-[#16161A] border border-[#10B981]/25 space-y-1">
-                <div class="text-[10px] font-mono font-semibold uppercase text-[#10B981]">(C) TRADE-OFF / IMPACT</div>
-                <p id="adr-delta-text" class="text-xs text-zinc-200 font-medium leading-relaxed">Diff additions, deletions, and affected files from GitHub.</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Multi-File Patch Diff Viewer -->
-          <div class="rounded-xl bg-[#111114] border border-[#27272A] overflow-hidden">
-            <div class="px-3.5 py-2.5 bg-[#16161A] border-b border-[#27272A] flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2 font-mono text-xs min-w-0">
-                <span class="text-zinc-500 shrink-0">FILE:</span>
-                <span id="diff-active-filename" class="text-zinc-100 font-semibold truncate">No file loaded</span>
-                <span id="diff-active-stats" class="px-2 py-0.5 rounded bg-[#10B981]/12 text-[#10B981] text-[10px] font-bold tabular-nums shrink-0">
-                  +0 / -0
-                </span>
-              </div>
-
-              <div class="flex items-center gap-1.5">
-                <button
-                  id="btn-toggle-diff-mode"
-                  type="button"
-                  class="h-7 px-2.5 rounded bg-[#111114] hover:bg-white/[0.06] border border-[#27272A] font-mono text-[11px] text-zinc-200 cursor-pointer"
-                >
-                  Split View
-                </button>
-                <button
-                  id="btn-copy-patch"
-                  type="button"
-                  class="h-7 px-2.5 rounded bg-[#10B981]/12 hover:bg-[#10B981]/20 border border-[#10B981]/30 font-mono text-[11px] font-semibold text-[#10B981] cursor-pointer"
-                >
-                  Copy Patch
-                </button>
-              </div>
-            </div>
-
-            <div id="patch-file-pills" class="px-3.5 py-2 bg-[#111114] border-b border-[#27272A] flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
-
-            <div id="diff-viewer-body" class="bg-[#09090B] font-mono text-[11.5px] leading-relaxed">
-              <div class="p-6 text-center text-xs font-mono text-zinc-500">
-                Click any commit in the center timeline to fetch its live multi-file GitHub patch.
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- =============================================================== -->
-        <!-- TAB [2]: INTERACTIVE 4-NODE ARCHITECTURE MAP                    -->
-        <!-- =============================================================== -->
-        <div id="tab-arch-map" class="insp-tab-panel hidden space-y-4">
-          <div class="rounded-xl bg-[#111114] border border-[#27272A] p-4 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span class="text-[10px] font-mono uppercase tracking-wider text-[#38BDF8]">AUTO-SYNTHESIZED FILE TREE TOPOLOGY</span>
-                <h3 class="text-sm sm:text-base font-bold text-zinc-100">Interactive 4-Node System Pipeline</h3>
-              </div>
-              <span id="arch-tree-count" class="px-2.5 py-1 rounded bg-[#16161A] border border-[#27272A] font-mono text-[11px] text-[#10B981] tabular-nums">
-                0 Repo Files Scanned
-              </span>
-            </div>
-
-            <div class="hidden md:block px-10">
-              <svg class="w-full h-5" viewBox="0 0 800 20" preserveAspectRatio="none">
-                <line x1="60" y1="10" x2="740" y2="10" stroke="rgba(56,189,248,0.45)" stroke-width="2" class="arch-flow-line" />
-                <circle cx="60" cy="10" r="4" fill="#10B981" />
-                <circle cx="286" cy="10" r="4" fill="#38BDF8" />
-                <circle cx="513" cy="10" r="4" fill="#38BDF8" />
-                <circle cx="740" cy="10" r="4" fill="#10B981" />
-              </svg>
-            </div>
-
-            <div id="arch-nodes-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
-            <div id="arch-node-detail-card" class="p-4 rounded-xl bg-[#16161A] border border-[#38BDF8]/30 space-y-3"></div>
-          </div>
-        </div>
-
-        <!-- =============================================================== -->
-        <!-- TAB [3]: LIVE APP SANDBOX                                       -->
-        <!-- =============================================================== -->
-        <div id="tab-live-sandbox" class="insp-tab-panel hidden space-y-3">
-          <div class="rounded-xl bg-[#111114] border border-[#27272A] overflow-hidden flex flex-col">
-            <div class="px-3.5 py-2.5 bg-[#16161A] border-b border-[#27272A] flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0 flex-1">
-                <span class="w-2 h-2 rounded-full bg-[#10B981] shrink-0"></span>
-                <span id="sandbox-url-label" class="px-2.5 py-1 rounded bg-[#09090B] border border-[#27272A] font-mono text-xs text-zinc-200 truncate flex-1 max-w-md">
-                  No Live Demo URL configured
-                </span>
-              </div>
-
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button
-                  id="btn-sandbox-desktop"
-                  type="button"
-                  class="h-7 px-2.5 rounded bg-[#38BDF8]/15 border border-[#38BDF8]/40 font-mono text-[11px] font-semibold text-[#38BDF8] cursor-pointer"
-                >
-                  Desktop (100%)
-                </button>
-                <button
-                  id="btn-sandbox-mobile"
-                  type="button"
-                  class="h-7 px-2.5 rounded bg-[#111114] border border-[#27272A] font-mono text-[11px] font-semibold text-zinc-300 cursor-pointer"
-                >
-                  Mobile (390px)
-                </button>
-                <button
-                  id="btn-sandbox-reload"
-                  type="button"
-                  class="h-7 px-2.5 rounded bg-[#111114] hover:bg-white/[0.06] border border-[#27272A] font-mono text-[11px] text-zinc-200 cursor-pointer"
-                >
-                  ↻ Reload
-                </button>
-                <a
-                  id="btn-sandbox-open-tab"
-                  href="#"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="h-7 px-2.5 rounded bg-[#10B981] hover:bg-emerald-400 text-zinc-950 font-mono text-[11px] font-bold inline-flex items-center gap-1"
-                >
-                  Open Live ↗
-                </a>
-              </div>
-            </div>
-
-            <div class="p-4 bg-[#09090B] flex flex-col items-center justify-center min-h-[430px]">
-              <div id="sandbox-empty-state" class="w-full max-w-md p-6 rounded-xl bg-[#111114] border border-[#27272A] text-center space-y-3">
-                <div class="font-mono text-xs text-[#38BDF8]">NO HOMEPAGE URL DETECTED IN GITHUB METADATA</div>
-                <p class="text-xs text-zinc-400 leading-relaxed">
-                  This repository does not have a <code class="text-zinc-200 font-mono">homepage</code> URL set on GitHub. Paste a deployment URL below to preview it live:
-                </p>
-                <form id="form-sandbox-inline-url" class="flex items-center gap-2 pt-1">
-                  <input
-                    id="input-sandbox-inline-url"
-                    type="url"
-                    required
-                    placeholder="https://your-live-app.vercel.app"
-                    class="flex-1 h-9 px-3 rounded-lg bg-[#16161A] border border-[#27272A] focus:border-[#38BDF8] focus:outline-none font-mono text-xs text-zinc-100"
-                  />
-                  <button
-                    type="submit"
-                    class="h-9 px-3.5 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-zinc-950 font-mono text-xs font-bold cursor-pointer shrink-0"
-                  >
-                    Preview
-                  </button>
-                </form>
-              </div>
-
-              <div id="sandbox-frame-wrapper" class="hidden w-full h-[420px] rounded-xl border border-[#27272A] overflow-hidden bg-[#111114] transition-all duration-200">
-                <iframe
-                  id="sandbox-iframe"
-                  title="Live App Sandbox Preview"
-                  class="w-full h-full border-0 bg-white"
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                ></iframe>
-              </div>
-
-              <div id="sandbox-xframe-note" class="hidden w-full mt-3 p-2.5 rounded-lg bg-[#111114] border border-[#27272A] text-[11px] font-mono text-zinc-400 flex items-center justify-between gap-2">
-                <span>Note: If the host blocks iframe embedding via X-Frame-Options, click Open Live ↗ to inspect directly.</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- =============================================================== -->
-        <!-- TAB [4]: ASK BUILDER AI (GROUNDED Q&A + OPTIONAL BYOK)          -->
-        <!-- =============================================================== -->
-        <div id="tab-ask-ai" class="insp-tab-panel hidden space-y-4">
-          <div class="rounded-xl bg-[#111114] border border-[#27272A] p-4 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span class="text-[10px] font-mono uppercase tracking-wider text-[#38BDF8]">GROUNDED REPOSITORY Q&amp;A</span>
-                <h3 class="text-sm sm:text-base font-bold text-zinc-100">Ask Builder AI (Cites Real [SHA], Files &amp; ADRs)</h3>
-              </div>
-
-              <button
-                id="btn-toggle-byok"
-                type="button"
-                class="h-7 px-2.5 rounded bg-[#16161A] hover:bg-white/[0.07] border border-[#27272A] font-mono text-[11px] text-zinc-300 cursor-pointer"
-              >
-                Optional BYOK Key (Gemini / Groq)
-              </button>
-            </div>
-
-            <div id="byok-drawer" class="hidden p-3 rounded-lg bg-[#16161A] border border-[#27272A] space-y-2.5">
-              <div class="text-[11px] font-mono text-zinc-300">
-                Works 100% free out-of-the-box using the built-in grounded citation engine. Optionally paste a free Gemini or Groq key for LLM synthesis:
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <select id="byok-provider" class="h-8 px-2.5 rounded bg-[#111114] border border-[#27272A] font-mono text-xs text-zinc-200">
-                  <option value="grounded">Built-in Grounded Engine ($0)</option>
-                  <option value="gemini">Google Gemini 2.5 Flash (Free)</option>
-                  <option value="groq">Groq Llama 3.3 70B (Free)</option>
-                </select>
-                <input
-                  id="byok-key-input"
-                  type="password"
-                  placeholder="Paste API key (kept in session memory only)..."
-                  class="sm:col-span-2 h-8 px-2.5 rounded bg-[#111114] border border-[#27272A] font-mono text-xs text-zinc-200"
-                />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button type="button" data-ai-prompt="Summarize the system architecture and key files of this repository." class="ai-preset-btn text-left p-2.5 rounded-lg bg-[#16161A] hover:bg-white/[0.06] border border-[#27272A] text-xs text-zinc-200 cursor-pointer">
-                → Summarize the system architecture &amp; key files
-              </button>
-              <button type="button" data-ai-prompt="What are the most notable recent commits and bug fixes?" class="ai-preset-btn text-left p-2.5 rounded-lg bg-[#16161A] hover:bg-white/[0.06] border border-[#27272A] text-xs text-zinc-200 cursor-pointer">
-                → What are the most notable recent commits &amp; fixes?
-              </button>
-              <button type="button" data-ai-prompt="Break down the primary tech stack and language composition." class="ai-preset-btn text-left p-2.5 rounded-lg bg-[#16161A] hover:bg-white/[0.06] border border-[#27272A] text-xs text-zinc-200 cursor-pointer">
-                → Break down the tech stack &amp; language composition
-              </button>
-              <button type="button" data-ai-prompt="Explain the engineering decision on the currently selected commit." class="ai-preset-btn text-left p-2.5 rounded-lg bg-[#16161A] hover:bg-white/[0.06] border border-[#27272A] text-xs text-zinc-200 cursor-pointer">
-                → Explain the engineering decision on the active commit
-              </button>
-            </div>
-
-            <div id="ai-chat-feed" class="p-3.5 rounded-xl bg-[#09090B] border border-[#27272A] space-y-3 max-h-60 overflow-y-auto ide-scroll"></div>
-
-            <form id="ai-chat-form" class="flex items-center gap-2">
-              <input
-                id="ai-chat-input"
-                type="text"
-                required
-                placeholder="Ask a technical question about commits, files, languages, or ADRs..."
-                class="flex-1 h-9 px-3 rounded-lg bg-[#16161A] border border-[#27272A] focus:border-[#38BDF8] focus:outline-none text-xs text-zinc-100"
-              />
-              <button
-                type="submit"
-                class="h-9 px-4 rounded-lg bg-[#38BDF8] hover:bg-sky-300 text-zinc-950 font-mono text-xs font-bold cursor-pointer shrink-0"
-              >
-                Ask AI
-              </button>
-            </form>
-          </div>
-        </div>
-
-      </div>
-    </main>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- BOTTOM IDE STATUS BAR (28px)                                          -->
-  <!-- ===================================================================== -->
-  <footer class="h-7 shrink-0 bg-[#09090B] border-t border-[#27272A] px-3.5 flex items-center justify-between gap-2 font-mono text-[10.5px] text-zinc-400">
-    <div class="flex items-center gap-2 min-w-0">
-      <span id="footer-mode-label" class="px-1.5 py-0.2 rounded bg-[#38BDF8]/12 text-[#38BDF8] font-semibold shrink-0">
-        RECRUITER IDE
-      </span>
-      <span id="footer-branch" class="text-zinc-300 shrink-0">⎇ main</span>
-      <span class="text-zinc-600">&bull;</span>
-      <span id="footer-repo-name" class="truncate text-zinc-400">No repository loaded</span>
-    </div>
-    <div id="footer-api-status" class="text-zinc-400 tabular-nums truncate">
-      GitHub REST API Ready
-    </div>
-  </footer>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 1: GITHUB PROFILE & REPOSITORY ANALYZER                         -->
-  <!-- ===================================================================== -->
-  <div id="modal-analyzer" class="fixed inset-0 z-[9999] hidden items-start justify-center pt-8 sm:pt-12 px-4 pb-6 overflow-y-auto">
-    <div id="analyzer-backdrop" class="fixed inset-0 bg-black/85 backdrop-blur-sm"></div>
-    <div class="relative z-10 w-full max-w-xl rounded-2xl bg-[#111114] border border-[#27272A] p-5 sm:p-6 shadow-2xl space-y-4">
-      <div class="flex items-start justify-between gap-3 border-b border-[#27272A] pb-3.5">
-        <div>
-          <span class="text-[10px] font-mono uppercase tracking-wider text-[#38BDF8]">LIVE GITHUB VERIFICATION ENGINE</span>
-          <h2 class="text-base sm:text-lg font-bold text-zinc-100 mt-0.5">Inspect Any GitHub Profile or Repository</h2>
-          <p class="text-xs text-zinc-400 mt-0.5">
-            Paste a GitHub profile URL, <code class="font-mono text-zinc-200">@username</code>, or <code class="font-mono text-zinc-200">owner/repo</code> to audit live commits, multi-file patches, 112-day activity, and contact details.
-          </p>
-        </div>
-        <button
-          id="btn-close-analyzer"
-          type="button"
-          class="hidden h-7 w-7 rounded-lg bg-[#16161A] border border-[#27272A] text-zinc-300 items-center justify-center cursor-pointer shrink-0"
-        >
-          ✕
-        </button>
-      </div>
-
-      <form id="form-analyze-repo" class="space-y-3.5">
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <label for="input-repo-url" class="text-[11px] font-mono font-semibold text-zinc-300">
-              GitHub Profile URL, @username, or owner/repo *
-            </label>
-            <span id="input-detect-badge" class="px-2 py-0.5 rounded bg-[#16161A] border border-[#27272A] font-mono text-[10px] text-zinc-400">
-              Supports @username or owner/repo
-            </span>
-          </div>
-          <input
-            id="input-repo-url"
-            type="text"
-            required
-            placeholder="e.g., https://github.com/torvalds or vercel/next.js"
-            class="w-full h-10 px-3 rounded-xl bg-[#16161A] border border-[#27272A] focus:border-[#38BDF8] focus:outline-none font-mono text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500"
-          />
-        </div>
-
-        <!-- Quick Starter Targets -->
-        <div class="space-y-1.5">
-          <span class="block text-[10px] font-mono uppercase tracking-wider text-zinc-400">QUICK VERIFICATION EXAMPLES:</span>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              data-starter-target="sindresorhus"
-              class="starter-repo-chip px-2.5 py-1 rounded-lg bg-[#16161A] hover:bg-white/[0.08] border border-[#27272A] font-mono text-[11px] text-[#10B981] cursor-pointer transition-colors"
-            >
-              @sindresorhus (Full Profile)
-            </button>
-            <button
-              type="button"
-              data-starter-target="shadcn-ui/ui"
-              class="starter-repo-chip px-2.5 py-1 rounded-lg bg-[#16161A] hover:bg-white/[0.08] border border-[#27272A] font-mono text-[11px] text-[#38BDF8] cursor-pointer transition-colors"
-            >
-              shadcn-ui/ui
-            </button>
-            <button
-              type="button"
-              data-starter-target="tiangolo/fastapi"
-              class="starter-repo-chip px-2.5 py-1 rounded-lg bg-[#16161A] hover:bg-white/[0.08] border border-[#27272A] font-mono text-[11px] text-[#38BDF8] cursor-pointer transition-colors"
-            >
-              tiangolo/fastapi
-            </button>
-          </div>
-        </div>
-
-        <!-- Optional GitHub PAT for 5,000 req/hr -->
-        <details class="rounded-xl bg-[#16161A] border border-[#27272A] p-3">
-          <summary class="font-mono text-[11px] text-zinc-300 cursor-pointer select-none">
-            Optional: GitHub Personal Access Token (raises rate limit from 60 to 5,000 req/hr)
-          </summary>
-          <div class="mt-2.5 space-y-1.5">
-            <input
-              id="input-github-pat"
-              type="password"
-              placeholder="ghp_... or github_pat_... (stored in session memory only)"
-              class="w-full h-9 px-3 rounded-lg bg-[#09090B] border border-[#27272A] focus:border-[#38BDF8] focus:outline-none font-mono text-xs text-zinc-100"
-            />
-            <p class="text-[10.5px] text-zinc-500">
-              Never saved to disk; cleared automatically when you close the browser tab.
-            </p>
-          </div>
-        </details>
-
-        <div id="analyzer-status-box" class="hidden p-3 rounded-xl bg-[#38BDF8]/10 border border-[#38BDF8]/30 font-mono text-xs text-[#38BDF8]">
-          Connecting to GitHub REST API...
-        </div>
-
-        <button
-          id="btn-generate-dossier"
-          type="submit"
-          class="w-full h-10 rounded-xl bg-[#10B981] hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-bold text-xs sm:text-sm cursor-pointer transition-colors"
-        >
-          Verify Candidate &amp; Generate Dossier →
-        </button>
-      </form>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 2: SHARE LINK (?user= / ?repo= & FULL COMPRESSED ?p=)           -->
-  <!-- ===================================================================== -->
-  <div id="modal-publish" class="fixed inset-0 z-[9999] hidden items-start justify-center pt-8 sm:pt-12 px-4 pb-6 overflow-y-auto">
-    <div data-close-modal class="fixed inset-0 bg-black/80 backdrop-blur-sm"></div>
-    <div class="relative z-10 w-full max-w-xl rounded-2xl bg-[#111114] border border-[#27272A] p-5 shadow-2xl space-y-4">
-      <div class="flex items-start justify-between gap-3 border-b border-[#27272A] pb-3">
-        <div>
-          <span class="text-[10px] font-mono uppercase tracking-wider text-[#10B981]">SHAREABLE VERIFICATION LINKS</span>
-          <h3 class="text-base font-bold text-zinc-100 mt-0.5">Share Read-Only Recruiter Dossier</h3>
-          <p class="text-xs text-zinc-400 mt-0.5">Opening either link boots directly into read-only Visitor Mode.</p>
-        </div>
-        <button type="button" data-close-modal class="h-7 w-7 rounded-lg bg-[#16161A] border border-[#27272A] text-zinc-300 inline-flex items-center justify-center cursor-pointer">✕</button>
-      </div>
-
-      <div class="p-3.5 rounded-xl bg-[#16161A] border border-[#27272A] space-y-2">
-        <div class="flex items-center justify-between">
-          <span id="share-short-label" class="text-[11px] font-mono font-bold text-[#10B981]">1. ULTRA-SHORT LIVE URL</span>
-          <span class="text-[10px] font-mono text-zinc-400">Auto-syncs live GitHub data</span>
-        </div>
-        <div class="flex gap-2">
-          <input id="share-short-url" type="text" readonly class="flex-1 h-9 px-3 rounded-lg bg-[#09090B] border border-[#27272A] font-mono text-xs text-zinc-200 focus:outline-none" />
-          <button id="btn-copy-short-url" type="button" class="h-9 px-3.5 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-zinc-950 font-mono text-xs font-bold cursor-pointer shrink-0">
-            Copy URL
-          </button>
-        </div>
-      </div>
-
-      <div class="p-3.5 rounded-xl bg-[#16161A] border border-[#27272A] space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-mono font-bold text-[#38BDF8]">2. FULL STATE-COMPRESSED DOSSIER URL (?p=...)</span>
-          <span id="share-compressed-size" class="text-[10px] font-mono text-zinc-400 tabular-nums">0 chars</span>
-        </div>
-        <p class="text-[11px] text-zinc-400">Embeds verified repository state and Live URL directly in the link.</p>
-        <div class="flex gap-2">
-          <input id="share-compressed-url" type="text" readonly class="flex-1 h-9 px-3 rounded-lg bg-[#09090B] border border-[#27272A] font-mono text-xs text-zinc-200 focus:outline-none" />
-          <button id="btn-copy-compressed-url" type="button" class="h-9 px-3.5 rounded-lg bg-[#38BDF8] hover:bg-sky-300 text-zinc-950 font-mono text-xs font-bold cursor-pointer shrink-0">
-            Copy Dossier
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 4: AUTO-DISCOVERED EMAIL + PRIVATE FALLBACK "HIRE / COLLAB"     -->
-  <!-- ===================================================================== -->
-  <div id="modal-hire" class="fixed inset-0 z-[9999] hidden items-start justify-center pt-8 sm:pt-12 px-4 pb-6 overflow-y-auto">
-    <div data-close-modal class="fixed inset-0 bg-black/80 backdrop-blur-sm"></div>
-    <div class="relative z-10 w-full max-w-xl rounded-2xl bg-[#111114] border border-[#27272A] p-5 shadow-2xl space-y-4">
-      <div class="flex items-start justify-between gap-3 border-b border-[#27272A] pb-3">
-        <div>
-          <span class="text-[10px] font-mono uppercase tracking-wider text-[#10B981]">RECRUITER DIRECT OUTREACH</span>
-          <h3 id="hire-modal-title" class="text-base font-bold text-zinc-100 mt-0.5">Contact Candidate</h3>
-          <p id="hire-modal-subtitle" class="text-xs text-zinc-400 mt-0.5">Direct message routed straight to the developer's inbox.</p>
-        </div>
-        <button type="button" data-close-modal class="h-7 w-7 rounded-lg bg-[#16161A] border border-[#27272A] text-zinc-300 inline-flex items-center justify-center cursor-pointer">✕</button>
-      </div>
-
-      <!-- Auto-Discovered Public Email Banner OR Private GitHub Email Smart Fallback -->
-      <div id="hire-discovery-box" class="p-3 rounded-xl bg-[#16161A] border border-[#27272A] space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-[10px] font-mono font-semibold uppercase text-zinc-400">RECIPIENT EMAIL DISCOVERY</span>
-          <span id="hire-discovery-badge" class="px-2 py-0.5 rounded bg-[#10B981]/12 border border-[#10B981]/30 font-mono text-[10px] font-semibold text-[#10B981]">
-            Auto-discovered via GitHub Profile
-          </span>
-        </div>
-
-        <div id="hire-discovered-row" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#09090B] border border-[#27272A]">
-          <span id="hire-discovered-email-val" class="font-mono text-xs font-semibold text-zinc-100 truncate">
-            developer@domain.com
-          </span>
-          <button
-            id="btn-copy-candidate-email"
-            type="button"
-            class="px-2 py-0.5 rounded bg-[#16161A] hover:bg-white/[0.08] border border-[#27272A] font-mono text-[10px] text-[#38BDF8] cursor-pointer shrink-0"
-          >
-            Copy Email
-          </button>
-        </div>
-
-        <!-- Private Email Notice + Manual Recipient Input + Social Links -->
-        <div id="hire-private-fallback-box" class="hidden space-y-2.5">
-          <div class="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed">
-            <strong class="font-mono">Private GitHub Email:</strong> This developer has hidden their email address in GitHub privacy settings (<code class="font-mono">noreply.github.com</code>). Enter their email manually below if known, or reach out via their public profile links:
-          </div>
-
-          <div>
-            <label for="hire-manual-recipient" class="block text-[10.5px] font-mono text-zinc-400 mb-1">
-              Recipient Email (Manual Entry)
-            </label>
-            <input
-              id="hire-manual-recipient"
-              type="email"
-              placeholder="candidate@domain.com"
-              class="w-full h-9 px-3 rounded-lg bg-[#09090B] border border-[#27272A] focus:border-[#38BDF8] focus:outline-none font-mono text-xs text-zinc-100"
-            />
-          </div>
-
-          <div id="hire-social-links-row" class="flex flex-wrap items-center gap-1.5"></div>
-        </div>
-      </div>
-
-      <!-- Inquiry Type Pills -->
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="text-[10px] font-mono text-zinc-400 mr-1">INQUIRY TYPE:</span>
-        <button type="button" data-hire-tpl="Full-Time / Intern" class="hire-tpl-btn px-2.5 py-1 rounded-md bg-[#38BDF8]/15 border border-[#38BDF8]/40 font-mono text-[10.5px] font-semibold text-[#38BDF8] cursor-pointer">
-          Full-Time / Intern
-        </button>
-        <button type="button" data-hire-tpl="Freelance / 48h MVP" class="hire-tpl-btn px-2.5 py-1 rounded-md bg-[#16161A] hover:bg-white/[0.08] border border-[#27272A] font-mono text-[10.5px] text-zinc-200 cursor-pointer">
-          Freelance / 48h MVP
-        </button>
-        <button type="button" data-hire-tpl="Open-Source Collab" class="hire-tpl-btn px-2.5 py-1 rounded-md bg-[#16161A] hover:bg-white/[0.08] border border-[#27272A] font-mono text-[10.5px] text-zinc-200 cursor-pointer">
-          Open-Source Collab
-        </button>
-      </div>
-
-      <form id="form-hire-direct" class="space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-[11px] font-mono text-zinc-400 mb-1">Your Name / Company *</label>
-            <input id="hire-sender-name" type="text" required placeholder="e.g., Samira Khan (Linear)" class="w-full h-9 px-3 rounded-lg bg-[#16161A] border border-[#27272A] focus:border-[#38BDF8] focus:outline-none text-xs text-zinc-100" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-mono text-zinc-400 mb-1">Your Email *</label>
-            <input id="hire-sender-email" type="email" required placeholder="samira@company.com" class="w-full h-9 px-3 rounded-lg bg-[#16161A] border border-[#27272A] focus:border-[#38BDF8] focus:outline-none text-xs text-zinc-100" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-[11px] font-mono text-zinc-400 mb-1">Message *</label>
-          <textarea id="hire-message-box" rows="4" required placeholder="Share role details, compensation band, or project scope..." class="w-full p-3 rounded-lg bg-[#16161A] border border-[#27272A] focus:border-[#38BDF8] focus:outline-none text-xs text-zinc-100 leading-relaxed"></textarea>
-        </div>
-
-        <div id="hire-status-banner" class="hidden p-3 rounded-xl bg-[#10B981]/12 border border-[#10B981]/35 flex flex-wrap items-center justify-between gap-2">
-          <span id="hire-status-msg" class="text-xs font-semibold text-[#10B981]">✓ Message dispatched!</span>
-          <a id="hire-mailto-banner-btn" href="mailto:" class="px-2.5 py-1 rounded bg-[#16161A] border border-[#27272A] font-mono text-[10.5px] text-zinc-100">
-            Open in Mail App (mailto:) ↗
-          </a>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <a id="hire-mailto-fallback" href="mailto:" class="h-9 px-3 rounded-lg bg-[#16161A] hover:bg-white/[0.08] border border-[#27272A] font-mono text-xs text-zinc-300 inline-flex items-center gap-1.5">
-            <span>Open in Mail App (mailto:)</span>
-          </a>
-
-          <button id="btn-hire-submit" type="submit" class="h-9 px-4 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-zinc-950 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer">
-            <span>Send Direct Message</span>
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 5: COMMAND PALETTE (Ctrl+K)                                     -->
-  <!-- ===================================================================== -->
-  <div id="modal-cmd" class="fixed inset-0 z-[9999] hidden items-start justify-center pt-12 sm:pt-16 px-4 pb-6">
-    <div data-close-modal class="fixed inset-0 bg-black/80 backdrop-blur-sm"></div>
-    <div class="relative z-10 w-full max-w-xl rounded-2xl bg-[#111114] border border-[#27272A] shadow-2xl overflow-hidden">
-      <div class="p-3 border-b border-[#27272A] flex items-center gap-2">
-        <svg class="w-4 h-4 text-[#38BDF8] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <input
-          id="cmd-input"
-          type="text"
-          placeholder="Search repositories, commits, SHAs, architecture nodes, or actions..."
-          class="w-full bg-transparent text-xs sm:text-sm font-mono text-zinc-100 focus:outline-none"
-        />
-        <button type="button" data-close-modal class="px-1.5 py-0.5 rounded bg-[#16161A] border border-[#27272A] text-[10px] font-mono text-zinc-400 cursor-pointer">ESC</button>
-      </div>
-      <div id="cmd-results" class="max-h-80 overflow-y-auto ide-scroll p-2 space-y-1"></div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 6: KEYBOARD SHORTCUTS (?)                                       -->
-  <!-- ===================================================================== -->
-  <div id="modal-shortcuts" class="fixed inset-0 z-[9999] hidden items-start justify-center pt-14 px-4 pb-6">
-    <div data-close-modal class="fixed inset-0 bg-black/80 backdrop-blur-sm"></div>
-    <div class="relative z-10 w-full max-w-md rounded-2xl bg-[#111114] border border-[#27272A] p-5 shadow-2xl space-y-3">
-      <div class="flex items-center justify-between border-b border-[#27272A] pb-2.5">
-        <h3 class="text-sm font-bold font-mono text-zinc-100">IDE Keyboard Shortcuts</h3>
-        <button type="button" data-close-modal class="h-6 w-6 rounded bg-[#16161A] border border-[#27272A] text-zinc-300 inline-flex items-center justify-center cursor-pointer">✕</button>
-      </div>
-      <div class="space-y-2 text-xs font-mono">
-        <div class="flex justify-between py-1 border-b border-[#27272A]"><span class="text-zinc-300">Open Command Palette</span><kbd class="px-2 py-0.5 rounded bg-[#16161A] text-[#38BDF8]">Ctrl + K</kbd></div>
-        <div class="flex justify-between py-1 border-b border-[#27272A]"><span class="text-zinc-300">Next / Previous Commit</span><kbd class="px-2 py-0.5 rounded bg-[#16161A] text-[#10B981]">J / K or ↓ / ↑</kbd></div>
-        <div class="flex justify-between py-1 border-b border-[#27272A]"><span class="text-zinc-300">Switch Inspector Tabs</span><kbd class="px-2 py-0.5 rounded bg-[#16161A] text-zinc-200">1 / 2 / 3 / 4</kbd></div>
-        <div class="flex justify-between py-1"><span class="text-zinc-300">Shortcuts Help</span><kbd class="px-2 py-0.5 rounded bg-[#16161A] text-zinc-300">?</kbd></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast Notification -->
-  <div id="toast-box" class="fixed bottom-9 right-4 z-[10000] pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
-    <div class="px-3.5 py-2 rounded-lg bg-[#16161A] border border-[#10B981]/50 shadow-2xl flex items-center gap-2 text-xs font-mono text-zinc-100">
-      <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
-      <span id="toast-text">Ready</span>
-    </div>
-  </div>
-
-  <script>
-    // =========================================================================
+// @ts-nocheck
+/* DOM-preserving application engine extracted from the reference UI. */
+// =========================================================================
     // 1. PURE EMPTY APPLICATION STATE (ZERO HARDCODED OWNER CLUTTER)
     // =========================================================================
     const params = new URLSearchParams(window.location.search);
@@ -1187,6 +41,8 @@
       selectedPulseDay: '',
       languages: {},
       treeFiles: [],
+      treeLoaded: false,
+      treeLoading: false,
       archNodes: [],
       activeCommitSha: '',
       activeFilter: 'All',
@@ -1206,6 +62,7 @@
       activeInquiryType: 'Full-Time / Intern',
       vouches: loadPersistedVouches(),
       githubToken: sessionStorage.getItem(PAT_SESSION_KEY) || '',
+      demoSnapshot: false,
       chatHistory: []
     };
 
@@ -1443,12 +300,249 @@
       return `${months}mo ago`;
     }
 
+    const API_CACHE_KEY = 'pop_ide_gh_cache_v1';
+    const API_CACHE_TTL_MS = 30 * 60 * 1000;
+
+    function readApiCache() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(API_CACHE_KEY) || '{}');
+        return parsed && parsed.entries ? parsed : { entries: {} };
+      } catch (e) {
+        return { entries: {} };
+      }
+    }
+
+    function writeApiCache(cache) {
+      const entries = cache.entries || {};
+      try {
+        localStorage.setItem(API_CACHE_KEY, JSON.stringify({ entries }));
+        return;
+      } catch (e) {}
+
+      // Storage quota is user-controlled. Evict the oldest response until the
+      // current cache can be written, while retaining recent API work.
+      const keys = Object.keys(entries).sort((a, b) => (entries[a].storedAt || 0) - (entries[b].storedAt || 0));
+      while (keys.length) {
+        delete entries[keys.shift()];
+        try {
+          localStorage.setItem(API_CACHE_KEY, JSON.stringify({ entries }));
+          return;
+        } catch (quotaError) {}
+      }
+    }
+
+    function cacheRequestKey(url) {
+      return `${state.githubToken ? 'auth' : 'anon'}:${url}`;
+    }
+
+    function noteRateLimit(headers) {
+      const remaining = headers && headers.get ? headers.get('X-RateLimit-Remaining') : '';
+      const limit = headers && headers.get ? headers.get('X-RateLimit-Limit') : '';
+      const statusEl = document.getElementById('footer-api-status');
+      if (statusEl && remaining && limit) statusEl.textContent = `GitHub API: ${remaining}/${limit} rem`;
+    }
+
+    function showRateLimitRecovery(headers) {
+      const remaining = headers && headers.get ? headers.get('X-RateLimit-Remaining') : '';
+      if (String(remaining) !== '0') return;
+      const resetValue = headers.get('X-RateLimit-Reset');
+      const resetMs = Number(resetValue) * 1000;
+      const resetText = Number.isFinite(resetMs) && resetMs > Date.now()
+        ? `Rate limit resets in ${Math.max(1, Math.ceil((resetMs - Date.now()) / 60000))}m`
+        : 'GitHub rate limit exhausted';
+      const statusBox = document.getElementById('analyzer-status-box');
+      if (statusBox) {
+        statusBox.classList.remove('hidden');
+        statusBox.textContent = `${resetText}. Add a Personal Access Token below to continue.`;
+      }
+      const detailsEl = document.querySelector('#modal-analyzer details');
+      if (detailsEl) detailsEl.open = true;
+      openAnalyzerModal(Boolean(state.repoSlug));
+      const reopenedStatus = document.getElementById('analyzer-status-box');
+      if (reopenedStatus) {
+        reopenedStatus.classList.remove('hidden');
+        reopenedStatus.textContent = `${resetText}. Add a Personal Access Token below to continue.`;
+      }
+      showToast(resetText);
+    }
+
+    async function githubJson(url, forceRefresh = false) {
+      const key = cacheRequestKey(url);
+      const cache = readApiCache();
+      const hit = cache.entries[key];
+      if (!forceRefresh && hit && Date.now() - hit.storedAt < API_CACHE_TTL_MS) {
+        return {
+          ok: hit.ok !== false,
+          status: hit.status || 200,
+          fromCache: true,
+          headers: { get: (name) => (hit.headers || {})[String(name).toLowerCase()] || null },
+          json: async () => hit.data
+        };
+      }
+      if (hit) {
+        delete cache.entries[key];
+        writeApiCache(cache);
+      }
+
+      const response = await fetch(url, { headers: getGitHubHeaders() });
+      noteRateLimit(response.headers);
+      if (response.status === 403 && !(isStarterSnapshotUrl(url) && !state.githubToken)) showRateLimitRecovery(response.headers);
+      let data = null;
+      try {
+        data = await response.json();
+      } catch (e) {}
+
+      if (response.ok && data !== null) {
+        const headers = {
+          'x-ratelimit-remaining': response.headers.get('X-RateLimit-Remaining') || '',
+          'x-ratelimit-limit': response.headers.get('X-RateLimit-Limit') || '',
+          'x-ratelimit-reset': response.headers.get('X-RateLimit-Reset') || ''
+        };
+        const nextCache = readApiCache();
+        nextCache.entries[key] = { storedAt: Date.now(), status: response.status, ok: true, headers, data };
+        writeApiCache(nextCache);
+      }
+
+      return {
+        ok: response.ok,
+        status: response.status,
+        fromCache: false,
+        headers: response.headers,
+        json: async () => data
+      };
+    }
+
     function getGitHubHeaders() {
       const headers = { Accept: 'application/vnd.github+json' };
       if (state.githubToken) {
         headers.Authorization = `Bearer ${state.githubToken}`;
       }
       return headers;
+    }
+
+    function isStarterSnapshotUrl(url) {
+      return /api\.github\.com\/users\/sindresorhus(?:\/|\?|$)|api\.github\.com\/repos\/(?:shadcn-ui\/ui|tiangolo\/fastapi)(?:\/|\?|$)/i.test(url);
+    }
+
+    function makeDemoCommit(repoSlug, index, headline, category, daysAgo) {
+      const fullSha = `${repoSlug.replace(/[^a-z0-9]/gi, '').toLowerCase()}demo${String(index + 1).padStart(2, '0')}abcdef1234567890`.slice(0, 40);
+      const dateIso = new Date(Date.now() - daysAgo * 86400000).toISOString();
+      return {
+        sha: fullSha.slice(0, 7),
+        fullSha,
+        headline,
+        rawMessage: `${headline}\n\nADR: Keeps the client boundary explicit and the change easy to verify.`,
+        category,
+        hasExplicitAdr: true,
+        adrNote: 'Keeps the client boundary explicit and the change easy to verify.',
+        author: repoSlug.split('/')[0],
+        dateIso,
+        relativeTime: formatRelativeTime(dateIso),
+        htmlUrl: `https://github.com/${repoSlug}/commit/${fullSha}`
+      };
+    }
+
+    function makeDemoPatch(commit, repoSlug) {
+      const filename = repoSlug.includes('fastapi') ? 'app/main.py' : repoSlug.includes('shadcn') ? 'packages/ui/src/button.tsx' : 'source/index.js';
+      const rawPatch = `@@ -1,4 +1,6 @@\n import runtime from './runtime';\n-const mode = 'legacy';\n+const mode = 'verified';\n+const commit = '${commit.sha}';\n export function boot() {\n   return runtime(mode);\n }`;
+      const parsedRows = [
+        { type: 'hunk', oldNum: '@@', newNum: '@@', text: '@@ -1,4 +1,6 @@' },
+        { type: 'ctx', oldNum: 1, newNum: 1, text: "import runtime from './runtime';" },
+        { type: 'del', oldNum: 2, newNum: '', text: "const mode = 'legacy';" },
+        { type: 'add', oldNum: '', newNum: 2, text: "const mode = 'verified';" },
+        { type: 'add', oldNum: '', newNum: 3, text: `const commit = '${commit.sha}';` },
+        { type: 'ctx', oldNum: 3, newNum: 4, text: 'export function boot() {' },
+        { type: 'ctx', oldNum: 4, newNum: 5, text: '  return runtime(mode);' },
+        { type: 'ctx', oldNum: 5, newNum: 6, text: '}' }
+      ];
+      return {
+        filename,
+        status: 'modified',
+        additions: 2,
+        deletions: 1,
+        rawPatch,
+        parsedRows,
+        beforeOnly: [{ num: 2, text: "const mode = 'legacy';" }],
+        afterOnly: [{ num: 2, text: "const mode = 'verified';" }, { num: 3, text: `const commit = '${commit.sha}';` }]
+      };
+    }
+
+    function loadDemoSnapshot(rawTarget) {
+      const parsed = parseGitHubTarget(rawTarget);
+      const targetSlug = parsed && parsed.type === 'repo'
+        ? parsed.slug
+        : parsed && parsed.type === 'user'
+          ? 'sindresorhus/modern-node-toolkit'
+          : 'shadcn-ui/ui';
+      const owner = targetSlug.split('/')[0];
+      const isFastApi = /fastapi/i.test(targetSlug);
+      const isShadcn = /shadcn/i.test(targetSlug);
+      const repoName = targetSlug.split('/')[1];
+      const repoMeta = {
+        full_name: targetSlug,
+        name: repoName,
+        description: isFastApi ? 'Modern, fast web framework for building APIs with Python.' : isShadcn ? 'Beautifully designed components built with Radix UI and Tailwind CSS.' : 'Small, focused tools for modern JavaScript workflows.',
+        language: isFastApi ? 'Python' : 'TypeScript',
+        default_branch: 'main',
+        stargazers_count: isFastApi ? 78000 : isShadcn ? 92000 : 18000,
+        forks_count: isFastApi ? 7000 : 4200,
+        topics: ['typescript', 'developer-tools', 'open-source'],
+        license: { spdx_id: 'MIT' },
+        homepage: '',
+        owner: { login: owner, avatar_url: `https://github.com/${owner}.png`, html_url: `https://github.com/${owner}` },
+        html_url: `https://github.com/${targetSlug}`
+      };
+      const commitSpecs = [
+        ['Add verified runtime boundary', 'Feature', 2],
+        ['Fix edge-case parsing in loader', 'Fix', 8],
+        ['Refactor module graph for clarity', 'Architecture', 15],
+        ['Add typed contributor contract', 'Feature', 24],
+        ['Fix fallback state restoration', 'Fix', 39],
+        ['Document deployment trade-offs', 'Architecture', 61]
+      ];
+      const commits = commitSpecs.map((item, index) => makeDemoCommit(targetSlug, index, item[0], item[1], item[2]));
+      const treeFiles = isFastApi
+        ? ['app/main.py', 'app/api/routes.py', 'app/models.py', 'tests/test_main.py', 'pyproject.toml', '.github/workflows/test.yml', 'README.md']
+        : isShadcn
+          ? ['packages/ui/src/button.tsx', 'packages/ui/src/dialog.tsx', 'apps/www/app/page.tsx', 'packages/ui/package.json', 'tailwind.config.ts', '.github/workflows/ci.yml', 'README.md']
+          : ['source/index.js', 'source/runtime.js', 'test/index.test.js', 'package.json', 'tsconfig.json', '.github/workflows/ci.yml', 'README.md'];
+      const languages = isFastApi ? { Python: 72000, HTML: 8000, Shell: 3000 } : { TypeScript: 68000, JavaScript: 21000, CSS: 9000, HTML: 4000 };
+      state.isVisitorMode = Boolean(initialUserParam || initialRepoParam || initialPayloadParam) || state.isVisitorMode;
+      state.demoSnapshot = true;
+      state.profileUsername = parsed && parsed.type === 'user' ? owner : '';
+      state.userProfile = { login: owner, name: owner, bio: repoMeta.description, public_repos: 24, followers: 1200, avatar_url: repoMeta.owner.avatar_url, html_url: repoMeta.owner.html_url, email: null };
+      state.profileRepos = parsed && parsed.type === 'user'
+        ? [repoMeta, { ...repoMeta, full_name: `${owner}/node-tooling`, name: 'node-tooling', language: 'JavaScript' }, { ...repoMeta, full_name: `${owner}/eslint-config`, name: 'eslint-config', language: 'TypeScript' }]
+        : [];
+      state.repoSlug = targetSlug;
+      state.repoMeta = repoMeta;
+      state.languages = languages;
+      state.treeFiles = treeFiles;
+      state.treeLoaded = true;
+      state.archNodes = buildArchitectureFromTree(treeFiles, languages, repoMeta);
+      state.commits = commits;
+      state.activeCommitSha = commits[0].sha;
+      state.pulseCommitsMap = {};
+      state.patchCache = {};
+      commits.forEach((commit) => {
+        addCommitToPulseMap({ fullSha: commit.fullSha, repoSlug: targetSlug, headline: commit.headline, dateIso: commit.dateIso, htmlUrl: commit.htmlUrl });
+        state.patchCache[commit.fullSha] = [makeDemoPatch(commit, targetSlug)];
+      });
+      state.repoDataCache[targetSlug] = { repoMeta, commits, languages, treeFiles, archNodes: state.archNodes };
+      const footer = document.getElementById('footer-api-status');
+      if (footer) {
+        footer.textContent = 'Demo Snapshot (GitHub Rate Limit Reached — Add PAT for Live Sync)';
+        footer.classList.add('text-amber-400');
+      }
+      initGroundedChat();
+      renderAll();
+      const demoFooter = document.getElementById('footer-api-status');
+      if (demoFooter) {
+        demoFooter.textContent = 'Demo Snapshot (GitHub Rate Limit Reached — Add PAT for Live Sync)';
+        demoFooter.classList.add('text-amber-400');
+      }
+      closeAllModals();
+      showToast('Loaded Demo Snapshot — add a PAT for live GitHub sync');
     }
 
     function encodeCompressedDossier() {
@@ -1503,18 +597,20 @@
       }
     }
 
-    async function enrichCandidateIdentityAndPulse(ownerUsername, candidateRepos = []) {
+    async function enrichCandidateIdentityAndPulse(ownerUsername, candidateRepos = [], options = {}) {
       if (!ownerUsername) return;
       const headers = getGitHubHeaders();
       const sinceIso = new Date(Date.now() - 112 * 86400000).toISOString();
+      const deepScan = Boolean(options.deepScan || state.githubToken);
+      const forceRefresh = Boolean(options.forceRefresh);
 
       try {
         // Fetch user profile (if not yet fetched) & public events in parallel
         const [userRes, eventsRes] = await Promise.all([
           state.userProfile && state.userProfile.login.toLowerCase() === ownerUsername.toLowerCase()
             ? Promise.resolve(null)
-            : fetch(`https://api.github.com/users/${encodeURIComponent(ownerUsername)}`, { headers }),
-          fetch(`https://api.github.com/users/${encodeURIComponent(ownerUsername)}/events/public?per_page=100`, { headers })
+            : githubJson(`https://api.github.com/users/${encodeURIComponent(ownerUsername)}`, forceRefresh),
+          githubJson(`https://api.github.com/users/${encodeURIComponent(ownerUsername)}/events/public?per_page=100`, forceRefresh)
         ]);
 
         if (userRes && userRes.ok) {
@@ -1555,14 +651,13 @@
           }
         }
 
-        // Aggregate exact 112-day commits across top recently pushed repositories
+        // Anonymous searches use the active repository's already-fetched commit
+        // list plus public events. A PAT (or the explicit button) opts into the
+        // deeper six-repository scan.
         const reposToScan = (candidateRepos.length > 0 ? candidateRepos : state.profileRepos).slice(0, 6);
-        if (reposToScan.length > 0) {
+        if (deepScan && reposToScan.length > 0) {
           const repoCommitFetches = reposToScan.map((r) =>
-            fetch(
-              `https://api.github.com/repos/${r.full_name}/commits?since=${encodeURIComponent(sinceIso)}&per_page=40`,
-              { headers }
-            )
+            githubJson(`https://api.github.com/repos/${r.full_name}/commits?since=${encodeURIComponent(sinceIso)}&per_page=40`, forceRefresh)
               .then((res) => (res.ok ? res.json() : []))
               .then((list) => ({ repoSlug: r.full_name, list }))
               .catch(() => ({ repoSlug: r.full_name, list: [] }))
@@ -1596,6 +691,14 @@
               }
             });
           });
+        } else if (!state.githubToken && state.repoMeta && Array.isArray(state.commits)) {
+          state.commits.forEach((commit) => addCommitToPulseMap({
+            fullSha: commit.fullSha,
+            repoSlug: state.repoSlug,
+            headline: commit.headline,
+            dateIso: commit.dateIso,
+            htmlUrl: commit.htmlUrl
+          }));
         }
 
         if (state.discoveredEmail && !state.customEmail) {
@@ -1620,6 +723,9 @@
       state.customEmail = initialEmailParam || '';
       state.pulseCommitsMap = {};
       state.selectedPulseDay = '';
+      state.demoSnapshot = false;
+      const liveFooter = document.getElementById('footer-api-status');
+      if (liveFooter) liveFooter.classList.remove('text-amber-400');
 
       if (parsed.type === 'user') {
         await analyzeGitHubProfile(parsed.username, preferredRepoSlug);
@@ -1645,8 +751,8 @@
 
       try {
         const [userRes, reposRes] = await Promise.all([
-          fetch(`https://api.github.com/users/${encodeURIComponent(username)}`, { headers }),
-          fetch(`https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=pushed&per_page=30`, { headers })
+          githubJson(`https://api.github.com/users/${encodeURIComponent(username)}`),
+          githubJson(`https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=pushed&per_page=30`)
         ]);
 
         if (userRes.status === 404) {
@@ -1688,16 +794,52 @@
           (preferredRepoSlug && curatedRepos.find((r) => r.full_name.toLowerCase() === preferredRepoSlug.toLowerCase())) ||
           curatedRepos[0];
 
-        await analyzeGitHubRepository(initialTarget.full_name, true);
+        await analyzeGitHubRepository(initialTarget.full_name, true, false);
         await enrichCandidateIdentityAndPulse(state.profileUsername, curatedRepos);
         renderAll();
         showToast(`Verified @${state.profileUsername} (${curatedRepos.length} repositories)`);
       } catch (err) {
+        if (!state.githubToken && /rate limit|HTTP 403/i.test(String(err.message || ''))) {
+          loadDemoSnapshot(username);
+          return;
+        }
         statusBox.textContent = err.message || 'Failed to fetch GitHub profile.';
         showToast('Could not fetch GitHub profile');
       } finally {
         genBtn.disabled = false;
         genBtn.textContent = 'Verify Candidate & Generate Dossier →';
+      }
+    }
+
+    async function ensureRepositoryTree(forceRefresh = false) {
+      if (!state.repoSlug || state.demoSnapshot || state.treeLoaded) return;
+      if (state.treeLoading) return;
+      state.treeLoading = true;
+      const branch = (state.repoMeta && state.repoMeta.default_branch) || 'main';
+      try {
+        const treeRes = await githubJson(
+          `https://api.github.com/repos/${state.repoSlug}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+          forceRefresh
+        );
+        if (treeRes.ok) {
+          const treeJson = await treeRes.json();
+          state.treeFiles = (treeJson.tree || [])
+            .filter((item) => item.type === 'blob')
+            .map((item) => item.path)
+            .slice(0, 250);
+          state.archNodes = buildArchitectureFromTree(state.treeFiles, state.languages, state.repoMeta);
+          state.treeLoaded = true;
+          if (state.repoDataCache[state.repoSlug]) {
+            state.repoDataCache[state.repoSlug].treeFiles = state.treeFiles;
+            state.repoDataCache[state.repoSlug].archNodes = state.archNodes;
+          }
+          renderPane1();
+          renderArchitectureTab();
+        }
+      } catch (e) {
+        showToast('File tree unavailable — GitHub may be rate limited');
+      } finally {
+        state.treeLoading = false;
       }
     }
 
@@ -1708,6 +850,9 @@
         showToast('Enter a valid GitHub URL or owner/repo slug');
         return;
       }
+      state.demoSnapshot = false;
+      const liveFooter = document.getElementById('footer-api-status');
+      if (liveFooter) liveFooter.classList.remove('text-amber-400');
 
       if (!forceRefresh && state.repoDataCache[slug]) {
         const cached = state.repoDataCache[slug];
@@ -1716,6 +861,8 @@
         state.commits = cached.commits;
         state.languages = cached.languages;
         state.treeFiles = cached.treeFiles;
+        state.treeLoaded = Array.isArray(cached.treeFiles) && cached.treeFiles.length > 0;
+        state.treeLoading = false;
         state.archNodes = cached.archNodes;
         state.activePatchFileIdx = 0;
         state.activeArchNodeIdx = 0;
@@ -1730,7 +877,7 @@
       const genBtn = document.getElementById('btn-generate-dossier');
       if (statusBox) {
         statusBox.classList.remove('hidden');
-        statusBox.textContent = `Fetching metadata, commits, languages & file tree for ${slug}...`;
+        statusBox.textContent = `Fetching metadata, commits & languages for ${slug}...`;
       }
       if (genBtn) {
         genBtn.disabled = true;
@@ -1738,13 +885,11 @@
       }
       document.getElementById('footer-api-status').textContent = `Syncing ${slug}...`;
 
-      const headers = getGitHubHeaders();
-
       try {
         const [repoRes, commitsRes, langsRes] = await Promise.all([
-          fetch(`https://api.github.com/repos/${slug}`, { headers }),
-          fetch(`https://api.github.com/repos/${slug}/commits?per_page=20`, { headers }),
-          fetch(`https://api.github.com/repos/${slug}/languages`, { headers })
+          githubJson(`https://api.github.com/repos/${slug}`, forceRefresh),
+          githubJson(`https://api.github.com/repos/${slug}/commits?per_page=20`, forceRefresh),
+          githubJson(`https://api.github.com/repos/${slug}/languages`, forceRefresh)
         ]);
 
         if (repoRes.status === 404) {
@@ -1761,26 +906,14 @@
         const commitsData = await commitsRes.json();
         const langsData = langsRes.ok ? await langsRes.json() : {};
 
-        const defaultBranch = repoData.default_branch || 'main';
-        let treeFiles = [];
-        try {
-          const treeRes = await fetch(
-            `https://api.github.com/repos/${slug}/git/trees/${encodeURIComponent(defaultBranch)}?recursive=1`,
-            { headers }
-          );
-          if (treeRes.ok) {
-            const treeJson = await treeRes.json();
-            treeFiles = (treeJson.tree || [])
-              .filter((item) => item.type === 'blob')
-              .map((item) => item.path)
-              .slice(0, 250);
-          }
-        } catch (e) {}
+        const treeFiles = [];
 
         state.repoSlug = repoData.full_name || slug;
         state.repoMeta = repoData;
         state.languages = langsData;
         state.treeFiles = treeFiles;
+        state.treeLoaded = false;
+        state.treeLoading = false;
         state.activePatchFileIdx = 0;
         state.activeArchNodeIdx = 0;
 
@@ -1835,7 +968,7 @@
           return commitObj;
         });
 
-        state.archNodes = buildArchitectureFromTree(treeFiles, langsData, repoData);
+        state.archNodes = [];
         state.activeCommitSha = state.commits[0] ? state.commits[0].sha : '';
 
         state.repoDataCache[state.repoSlug] = {
@@ -1854,9 +987,13 @@
         }
 
         if (state.commits[0]) {
-          await fetchCommitPatch(state.commits[0]);
+          await fetchCommitPatch(state.commits[0], forceRefresh);
         }
       } catch (err) {
+        if (!state.githubToken && /rate limit|HTTP 403/i.test(String(err.message || ''))) {
+          loadDemoSnapshot(slug);
+          return;
+        }
         if (statusBox) {
           statusBox.textContent = err.message || 'Failed to fetch repository data.';
         }
@@ -1869,9 +1006,9 @@
       }
     }
 
-    async function fetchCommitPatch(commitObj) {
+    async function fetchCommitPatch(commitObj, forceRefresh = false) {
       if (!commitObj || !commitObj.fullSha || !state.repoSlug) return;
-      if (state.patchCache[commitObj.fullSha]) {
+      if (!forceRefresh && state.patchCache[commitObj.fullSha]) {
         renderPane3();
         return;
       }
@@ -1880,9 +1017,9 @@
       diffBody.innerHTML = `<div class="p-6 text-center text-xs font-mono text-[#38BDF8]">Fetching real multi-file patch for #${esc(commitObj.sha)} from GitHub API...</div>`;
 
       try {
-        const res = await fetch(
+        const res = await githubJson(
           `https://api.github.com/repos/${state.repoSlug}/commits/${commitObj.fullSha}`,
-          { headers: getGitHubHeaders() }
+          forceRefresh
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
@@ -2205,6 +1342,10 @@
 
       document.getElementById('heatmap-active-weeks').textContent =
         `${activeWeeksSet.size}w active • ${total112Commits} commits`;
+      const deepScanBtn = document.getElementById('btn-deep-scan-pulse');
+      if (deepScanBtn) {
+        deepScanBtn.classList.toggle('hidden', Boolean(state.githubToken) || state.profileRepos.length <= 1);
+      }
 
       for (let i = 111; i >= 0; i--) {
         const d = new Date(today.getTime() - i * 86400000);
@@ -3190,6 +2331,12 @@
       if (tabId === 'tab-live-sandbox') {
         renderSandboxTab();
       }
+      if (tabId === 'tab-arch-map' || tabId === 'tab-ask-ai') {
+        ensureRepositoryTree().then(() => {
+          if (tabId === 'tab-ask-ai') initGroundedChat();
+          renderPane3();
+        });
+      }
     }
 
     function renderAll() {
@@ -3281,6 +2428,19 @@
         }
       });
 
+      document.getElementById('btn-deep-scan-pulse').addEventListener('click', async () => {
+        const owner = state.profileUsername || (state.repoSlug ? state.repoSlug.split('/')[0] : '');
+        if (!owner || !state.profileRepos.length) return;
+        const button = document.getElementById('btn-deep-scan-pulse');
+        button.disabled = true;
+        button.textContent = 'Scanning...';
+        await enrichCandidateIdentityAndPulse(owner, state.profileRepos, { deepScan: true });
+        button.disabled = false;
+        button.textContent = 'Deep Scan All Repos';
+        renderAll();
+        showToast('Deep 112-day repository scan complete');
+      });
+
       // Heatmap Day Drawer Close
       document.getElementById('btn-close-day-drawer').addEventListener('click', () => {
         state.selectedPulseDay = '';
@@ -3297,7 +2457,7 @@
         if (!state.repoSlug) return;
         await analyzeGitHubRepository(state.repoSlug, false, true);
         const owner = state.profileUsername || state.repoSlug.split('/')[0];
-        await enrichCandidateIdentityAndPulse(owner, state.profileRepos.length ? state.profileRepos : [state.repoMeta]);
+        await enrichCandidateIdentityAndPulse(owner, state.profileRepos.length ? state.profileRepos : [state.repoMeta], { forceRefresh: true });
         renderAll();
       });
 
@@ -3473,7 +2633,7 @@
     // =========================================================================
     // 13. BOOTSTRAP
     // =========================================================================
-    window.addEventListener('DOMContentLoaded', () => {
+    export function bootLegacy(): void {
       bindEvents();
       applyModeVisibility();
 
@@ -3512,7 +2672,5 @@
       }
 
       openAnalyzerModal(false);
-    });
-  </script>
-</body>
-</html>
+    }
+

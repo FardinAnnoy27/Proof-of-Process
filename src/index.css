@@ -1,0 +1,72 @@
+﻿@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+:root {
+      color-scheme: dark;
+      --bg-root: #09090B;
+      --bg-panel: #111114;
+      --bg-card: #16161A;
+      --border-hairline: #27272A;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-root);
+      color: #F4F4F5;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      margin: 0;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ide-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .ide-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .ide-scroll::-webkit-scrollbar-thumb {
+      background: #27272A;
+      border-radius: 999px;
+    }
+    .ide-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.5);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .diff-del {
+      background: rgba(244, 63, 94, 0.11);
+      border-left: 2px solid rgba(244, 63, 94, 0.85);
+    }
+    .diff-add {
+      background: rgba(16, 185, 129, 0.11);
+      border-left: 2px solid rgba(16, 185, 129, 0.85);
+    }
+    .diff-ctx {
+      background: rgba(255, 255, 255, 0.01);
+      border-left: 2px solid transparent;
+    }
+
+    @keyframes archFlow {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .arch-flow-line {
+      stroke-dasharray: 6 6;
+      animation: archFlow 1.2s linear infinite;
+    }
+
