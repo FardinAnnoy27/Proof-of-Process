@@ -1,2 +1,2 @@
-*.ts linguist-detectable=true linguist-generated=false
-*.tsx linguist-detectable=true linguist-generated=false
+*.ts linguist-language=TypeScript linguist-detectable=true linguist-generated=false
+*.tsx linguist-language=TypeScript linguist-detectable=true linguist-generated=false
